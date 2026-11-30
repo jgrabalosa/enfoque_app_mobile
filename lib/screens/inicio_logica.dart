@@ -113,3 +113,67 @@ int minutosTanda({
   required int minutos,
   required int descanso,
 }) => rondas * minutos + (rondas - 1) * descanso;
+
+/// Qué hace el mosaico de ajustes rápidos al tocarlo (T-092).
+enum AccionMosaico {
+  /// Nada: no hay usuario.
+  nada,
+
+  /// Hay una sesión o una tanda en marcha (también en el descanso): la
+  /// pantalla de HomeShell ya la enseña.
+  verEnCurso,
+
+  /// Sin el permiso de avisos pedido todavía, no se empieza: se queda en
+  /// Inicio, para que el usuario empiece él (y se pida el permiso).
+  abrirInicio,
+
+  /// Empezar con [rondas], [minutos] y [descanso], sin hábito.
+  empezar,
+}
+
+/// Lo que el mosaico decide, con los minutos, las rondas y el descanso de
+/// lo que se empezaría (solo en [AccionMosaico.empezar]).
+class DecisionMosaico {
+  const DecisionMosaico(
+    this.accion, {
+    this.rondas = 0,
+    this.minutos = 0,
+    this.descanso = 0,
+  });
+
+  final AccionMosaico accion;
+  final int rondas;
+  final int minutos;
+  final int descanso;
+}
+
+/// La decisión del mosaico, con lo guardado en Inicio (la técnica, los
+/// minutos de Libre y las rondas, con las mismas reglas que [Duraciones],
+/// [Rondas] y `_empezar`: Libre siempre es una ronda).
+DecisionMosaico decidirMosaico({
+  required bool hayUsuario,
+  required bool sesionOTandaEnMarcha,
+  required bool permisoPedido,
+  String? tecnicaGuardada,
+  int? minutosLibreGuardados,
+  int? rondasGuardadas,
+}) {
+  if (!hayUsuario) return const DecisionMosaico(AccionMosaico.nada);
+  if (sesionOTandaEnMarcha) {
+    return const DecisionMosaico(AccionMosaico.verEnCurso);
+  }
+  if (!permisoPedido) return const DecisionMosaico(AccionMosaico.abrirInicio);
+  final tecnica = Tecnica.deClave(tecnicaGuardada);
+  final libre = Duraciones.ajustar(
+    minutosLibreGuardados ?? Duraciones.porDefecto,
+  );
+  final rondas = tecnica.conRondas
+      ? Rondas.ajustar(rondasGuardadas ?? Rondas.porDefecto)
+      : 1;
+  return DecisionMosaico(
+    AccionMosaico.empezar,
+    rondas: rondas,
+    minutos: tecnica.minutos(libre),
+    descanso: tecnica.minutosDescanso ?? 0,
+  );
+}

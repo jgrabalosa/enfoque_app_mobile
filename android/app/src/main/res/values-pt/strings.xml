@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El subtítulo do mosaico de definições rápidas (T-092). -->
+<resources>
+    <string name="mosaico_termina">Termina às %1$s</string>
+</resources>

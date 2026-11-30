@@ -75,6 +75,26 @@
                 <data android:scheme="norday-enfoque" android:host="sesion"/>
             </intent-filter>
         </activity>
+        <!-- El mosaico de ajustes rápidos (T-092): tócalo y empieza la última
+             elección de Inicio. El permiso BIND_QUICK_SETTINGS_TILE lo pone solo
+             el sistema: otra app no puede enlazarlo.
+             https://developer.android.com/develop/ui/views/quicksettings-tile
+             https://developer.android.com/reference/android/service/quicksettings/TileService
+             Sin intent-filter público para empezar sesiones: la acción de
+             MosaicoFocus.ACCION_EMPEZAR la lleva un intent explícito. -->
+        <service
+            android:name=".MosaicoFocus"
+            android:label="Norday Focus"
+            android:icon="@drawable/ic_stat_enfoque"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <!-- El mosaico se muestra en el panel de ajustes rápidos gracias a
+                 este filtro:
+                 https://developer.android.com/reference/android/service/quicksettings/TileService#ACTION_QS_TILE -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
         <!-- El aviso de fin programado de flutter_local_notifications (su
              README, «AndroidManifest.xml setup»). Sin el receptor de arranque:
              ver arriba. -->

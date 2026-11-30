@@ -95,12 +95,16 @@ class EventosSistema {
 
   final StreamController<void> _desbloqueos = StreamController.broadcast();
   final StreamController<String> _enlaces = StreamController.broadcast();
+  final StreamController<void> _mosaicos = StreamController.broadcast();
 
   /// Cada desbloqueo del móvil.
   Stream<void> get desbloqueos => _desbloqueos.stream;
 
   /// Cada enlace `norday-enfoque://` que llega con la app abierta.
   Stream<String> get enlaces => _enlaces.stream;
+
+  /// Cada toque al mosaico de ajustes rápidos con la app ya abierta (T-092).
+  Stream<void> get mosaicos => _mosaicos.stream;
 
   /// Empieza a escuchar el canal.
   void escuchar() {
@@ -116,6 +120,8 @@ class EventosSistema {
       case 'enlace':
         final enlace = llamada.arguments;
         if (enlace is String) _enlaces.add(enlace);
+      case 'mosaico':
+        _mosaicos.add(null);
       default:
         throw MissingPluginException(llamada.method);
     }
@@ -134,9 +140,37 @@ class EventosSistema {
     }
   }
 
+  /// Si el arranque vino del mosaico de ajustes rápidos (T-092). Android lo
+  /// entrega una sola vez. Sin la parte nativa, `false`.
+  Future<bool> mosaicoInicial() async {
+    try {
+      return await canal.invokeMethod<bool>('mosaicoInicial') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Lo que se enseña en el mosaico: si hay algo en marcha y, si lo hay, a
+  /// qué hora acaba (en ms de época UTC). No lanza: sin el mosaico, nada.
+  Future<void> mosaicoEstado({required bool activa, int? finMs}) async {
+    try {
+      await canal.invokeMethod<void>('mosaicoEstado', {
+        'activa': activa,
+        'finMs': ?finMs,
+      });
+    } on PlatformException {
+      // El mosaico se queda como estaba.
+    } on MissingPluginException {
+      // Sin la parte nativa (tests, otra plataforma).
+    }
+  }
+
   void dispose() {
     canal.setMethodCallHandler(null);
     _desbloqueos.close();
     _enlaces.close();
+    _mosaicos.close();
   }
 }

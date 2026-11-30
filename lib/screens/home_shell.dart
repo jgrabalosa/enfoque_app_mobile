@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:norday_flutter_core/norday_flutter_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/al_volver.dart';
 import '../services/controlador_enfoque.dart';
 import '../services/servicios_enfoque.dart';
 import '../widgets/barra_navegacion.dart';
+import 'inicio_logica.dart';
 import 'como_funciona_screen.dart';
 import 'descanso_screen.dart';
 import 'estadisticas_screen.dart';
@@ -97,8 +99,60 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     _servicios = AmbitoEnfoque.de(context);
     _controlador.motor.sesion.addListener(_sincronizarRuta);
     _controlador.resultado.addListener(_sincronizarRuta);
+    _servicios!.mosaicoPedido.addListener(_alPedirMosaico);
     _cargarUsuario();
     unawaited(_iniciarControlador());
+  }
+
+  void _alPedirMosaico() => unawaited(_atenderMosaico());
+
+  /// Atiende un toque al mosaico de ajustes rápidos (T-092): con usuario y
+  /// sin tanda ni sesión en marcha, empieza la última elección de Inicio (sin
+  /// hábito), con las mismas reglas que `_empezar`. Espera a que se sepa el
+  /// usuario: si el toque llegó antes, se atiende al cargarlo.
+  Future<void> _atenderMosaico() async {
+    final s = _servicios!;
+    if (_loading || !s.mosaicoPedido.value) return;
+    s.soltarMosaicoPedido();
+    final prefs = await SharedPreferences.getInstance();
+    final sesion = _controlador.motor.sesion.value;
+    final enMarcha =
+        (sesion?.estado.activa ?? false) || s.tanda.tanda.value != null;
+    final d = decidirMosaico(
+      hayUsuario: _usuarioId > 0,
+      sesionOTandaEnMarcha: enMarcha,
+      permisoPedido: prefs.getBool(s.clavePermisoPedido) ?? false,
+      tecnicaGuardada: prefs.getString(claveTecnica),
+      minutosLibreGuardados: prefs.getInt(claveMinutosLibre),
+      rondasGuardadas: prefs.getInt(claveRondas),
+    );
+    if (!mounted) return;
+    switch (d.accion) {
+      case AccionMosaico.nada:
+        return;
+      case AccionMosaico.verEnCurso:
+        _sincronizarRuta();
+      case AccionMosaico.abrirInicio:
+        _irAPestana(0);
+      case AccionMosaico.empezar:
+        try {
+          await s.tanda.empezar(
+            rondas: d.rondas,
+            minutos: d.minutos,
+            descanso: d.descanso,
+          );
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context)!.inicioNoSePudoEmpezar,
+                ),
+              ),
+            );
+          }
+        }
+    }
   }
 
   Future<void> _iniciarControlador() async {
@@ -122,6 +176,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _controlador.motor.sesion.removeListener(_sincronizarRuta);
     _controlador.resultado.removeListener(_sincronizarRuta);
+    _servicios?.mosaicoPedido.removeListener(_alPedirMosaico);
     _pageController.dispose();
     super.dispose();
   }
@@ -133,6 +188,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _usuarioId = id ?? 0;
       _loading = false;
     });
+    unawaited(_atenderMosaico());
   }
 
   /// Pone encima la sesión o el resultado que toque. Se llama cada vez que

@@ -24,6 +24,7 @@ import 'services/controlador_enfoque.dart';
 import 'services/crashlytics_service.dart';
 import 'services/desfase_servidor.dart';
 import 'services/servicios_enfoque.dart';
+import 'services/mosaico.dart';
 import 'services/tanda.dart';
 
 /// El usuario con la sesión abierta, o `null` (sin token no hay usuario).
@@ -156,6 +157,19 @@ void main() async {
   eventos.desbloqueos.listen((_) => motor.avisarDesbloqueo());
   eventos.enlaces.listen((e) => servicios.pedirDestino(destinoDeEnlace(e)));
   servicios.pedirDestino(destinoDeEnlace(await eventos.enlaceInicial()));
+
+  // El mosaico de ajustes rápidos (T-092): un toque con la app abierta, o el
+  // arranque que vino de él. HomeShell lo atiende cuando hay usuario. Y el
+  // estado que enseña el mosaico («Termina a las…»), al arrancar y cada vez
+  // que cambia la sesión o la tanda.
+  eventos.mosaicos.listen((_) => servicios.pedirEmpezarDesdeMosaico());
+  if (await eventos.mosaicoInicial()) servicios.pedirEmpezarDesdeMosaico();
+  final publicador = PublicadorMosaico(
+    motor: motor,
+    tanda: tanda,
+    publicar: eventos.mosaicoEstado,
+  );
+  publicador.publicar();
 
   // Si la sesión caduca con la app abierta, el core ya la ha borrado: aquí
   // sólo se lleva al login con el aviso, quitando todo lo que había debajo.

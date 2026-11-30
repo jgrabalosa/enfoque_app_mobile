@@ -61,6 +61,17 @@ class ServiciosEnfoque {
   }
 
   void soltarDestinoPedido() => _destinoPedido.value = null;
+
+  final ValueNotifier<bool> _mosaicoPedido = ValueNotifier(false);
+
+  /// El toque al mosaico de ajustes rápidos está pendiente de atender (T-092).
+  /// HomeShell lo atiende y lo suelta con [soltarMosaicoPedido].
+  ValueListenable<bool> get mosaicoPedido => _mosaicoPedido;
+
+  /// El mosaico pide empezar la última elección de Inicio, sin hábito.
+  void pedirEmpezarDesdeMosaico() => _mosaicoPedido.value = true;
+
+  void soltarMosaicoPedido() => _mosaicoPedido.value = false;
 }
 
 /// Pone [ServiciosEnfoque] al alcance de toda la app. Va por encima del

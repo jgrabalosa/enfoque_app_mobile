@@ -4,6 +4,7 @@ import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -11,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.service.quicksettings.TileService
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -35,6 +37,12 @@ class MainActivity : FlutterActivity() {
 
     /** El enlace de arranque, hasta que Dart lo pide con "enlaceInicial". */
     private var enlacePendiente: String? = null
+
+    /**
+     * Si la app se abrió desde el mosaico de ajustes rápidos (T-092), hasta
+     * que Dart lo pide con "mosaicoInicial". Una sola vez.
+     */
+    private var mosaicoPendiente = false
 
     /**
      * Avisa a Dart de cada desbloqueo, para MotorSesion.avisarDesbloqueo():
@@ -71,6 +79,7 @@ class MainActivity : FlutterActivity() {
             (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         if (savedInstanceState == null && !desdeRecientes) {
             enlacePendiente = enlaceDe(intent)
+            mosaicoPendiente = esEmpezarDesdeMosaico(intent)
         }
         registrarReceptorDesbloqueo()
     }
@@ -138,6 +147,17 @@ class MainActivity : FlutterActivity() {
                         result.success(enlacePendiente)
                         enlacePendiente = null
                     }
+                    METODO_MOSAICO_INICIAL -> {
+                        result.success(mosaicoPendiente)
+                        mosaicoPendiente = false
+                    }
+                    METODO_MOSAICO_ESTADO -> {
+                        guardarEstadoMosaico(
+                            call.argument<Boolean>("activa") ?: false,
+                            call.argument<Number>("finMs")?.toLong(),
+                        )
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -160,12 +180,52 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (esEmpezarDesdeMosaico(intent)) {
+            // Con la app abierta, el toque al mosaico llega aquí (T-092).
+            val c = canal
+            if (c == null) {
+                mosaicoPendiente = true
+            } else {
+                c.invokeMethod(METODO_MOSAICO, null)
+            }
+            return
+        }
         val enlace = enlaceDe(intent) ?: return
         val c = canal
         if (c == null) {
             enlacePendiente = enlace
         } else {
             c.invokeMethod(METODO_ENLACE, enlace)
+        }
+    }
+
+    /**
+     * Si [intent] es el toque al mosaico (T-092) y no viene de Recientes: el
+     * sistema relanza con el intent original y FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY,
+     * y volver a empezar no es lo que el usuario ha pedido (como con el enlace).
+     */
+    private fun esEmpezarDesdeMosaico(intent: Intent?): Boolean {
+        if (intent?.action != MosaicoFocus.ACCION_EMPEZAR) return false
+        return (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+    }
+
+    /**
+     * Guarda lo que Dart dice del mosaico y le pide a Android que lo vuelva a
+     * leer. Nunca lanza: si el mosaico no está, se queda como estaba.
+     * https://developer.android.com/reference/android/service/quicksettings/TileService#requestListeningState(android.content.Context,%20android.content.ComponentName)
+     */
+    private fun guardarEstadoMosaico(activa: Boolean, finMs: Long?) {
+        try {
+            getSharedPreferences(MosaicoFocus.PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(MosaicoFocus.CLAVE_ACTIVA, activa)
+                .putLong(MosaicoFocus.CLAVE_FIN, finMs ?: 0L)
+                .apply()
+            TileService.requestListeningState(
+                this,
+                ComponentName(this, MosaicoFocus::class.java),
+            )
+        } catch (e: Exception) {
+            // Sin el mosaico (o con el panel cerrado), nada que hacer.
         }
     }
 
@@ -235,5 +295,8 @@ class MainActivity : FlutterActivity() {
         private const val METODO_ENLACE_INICIAL = "enlaceInicial"
         private const val METODO_DESBLOQUEO = "desbloqueo"
         private const val METODO_ENLACE = "enlace"
+        private const val METODO_MOSAICO_INICIAL = "mosaicoInicial"
+        private const val METODO_MOSAICO_ESTADO = "mosaicoEstado"
+        private const val METODO_MOSAICO = "mosaico"
     }
 }

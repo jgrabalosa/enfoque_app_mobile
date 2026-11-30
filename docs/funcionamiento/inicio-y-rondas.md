@@ -78,3 +78,16 @@ Decisiones 9 y 10 de Quim.
   y llama a `empezar` con eso; si falla, `inicioNoSePudoEmpezar`. Sin
   configuración (una sesión recompuesta tras matar la app), solo «Listo»,
   que hace lo que hacía «Volver».
+
+
+## Empezar desde el mosaico (T-092)
+
+Tocar el mosaico de ajustes rápidos empieza la **última elección de Inicio**,
+sin hábito (`destino: null`), con las mismas reglas que `_empezar`: `Duraciones.ajustar`,
+`Rondas.ajustar` y Libre siempre una ronda. Lo decide `decidirMosaico`
+(`inicio_logica.dart`), y `HomeShell` lo atiende cuando hay usuario. Con una
+tanda en marcha, o en su descanso, no empieza otra: enseña la que hay. Sin el
+permiso de avisos pedido todavía, abre Inicio sin empezar.
+
+El fin de la tanda entera (lo que enseña el mosaico) sale de `finDeLaTanda`:
+ver `parte-nativa-y-avisos.md`.

@@ -38,3 +38,4 @@ renombra «Sin publicar» con la versión (como en Norday Habits).
   terminar, al rendirte o al perderla, y en el descanso no está. No dice a
   qué dedicas la sesión, porque se ve con el móvil bloqueado. Además, Android
   ya no congela la sesión con la pantalla apagada.
+- El mosaico de ajustes rápidos: tócalo y empieza tu última sesión; con una sesión en marcha, dice a qué hora termina.
