@@ -32,3 +32,9 @@ renombra «Sin publicar» con la versión (como en Norday Habits).
   texto con el enlace de Norday Focus en Google Play. La postal no lleva
   puntos, XP ni el nombre de tu hábito. En una tanda, lleva el total y las
   rondas.
+- **Notificación fija durante la sesión:** mientras dura, una notificación
+  callada con lo que queda («Norday Focus», la cuenta atrás y, en una tanda,
+  «Ronda 1 de 2»). Tocarla vuelve a la sesión; se va sola al acabar, al
+  terminar, al rendirte o al perderla, y en el descanso no está. No dice a
+  qué dedicas la sesión, porque se ve con el móvil bloqueado. Además, Android
+  ya no congela la sesión con la pantalla apagada.
