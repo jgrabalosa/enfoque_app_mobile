@@ -1,4 +1,4 @@
-﻿import 'package:enfoque_app_mobile/screens/inicio_logica.dart';
+import 'package:enfoque_app_mobile/screens/inicio_logica.dart';
 import 'package:enfoque_app_mobile/services/mosaico.dart';
 import 'package:enfoque_app_mobile/services/tanda.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,15 +6,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'montaje.dart';
 
-/// T-092: el mosaico de ajustes rÃ¡pidos. La funciÃ³n que decide quÃ© hace al
-/// tocarlo, el fin de la tanda entera (lo que enseÃ±a Â«Termina a lasâ€¦Â») y el
+/// T-092: el mosaico de ajustes rápidos. La función que decide qué hace al
+/// tocarlo, el fin de la tanda entera (lo que enseña «Termina a las…») y el
 /// estado que Dart le manda a Android.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('el fin de la tanda entera', () {
-    testWidgets('una sesiÃ³n suelta: su propio fin', (tester) async {
+    testWidgets('una sesión suelta: su propio fin', (tester) async {
       final m = Montaje(tester);
       await m.controlador.iniciar();
       await m.controlador.empezar(duracion: const Duration(minutes: 25));
@@ -23,8 +23,8 @@ void main() {
       await m.motor.rendirse();
     });
 
-    testWidgets('una tanda de 2 Ã— 25 con 5 de descanso, al empezar: 55 min '
-        'despuÃ©s del inicio', (tester) async {
+    testWidgets('una tanda de 2 × 25 con 5 de descanso, al empezar: 55 min '
+        'después del inicio', (tester) async {
       final m = Montaje(tester);
       await m.controlador.iniciar();
       await m.tanda.empezar(rondas: 2, minutos: 25, descanso: 5);
@@ -36,7 +36,7 @@ void main() {
       await m.motor.rendirse();
     });
 
-    test('en el descanso: el fin del descanso mÃ¡s lo que falta (25)', () {
+    test('en el descanso: el fin del descanso más lo que falta (25)', () {
       final tanda = Tanda(
         rondas: 2,
         ronda: 1,
@@ -50,12 +50,12 @@ void main() {
       );
     });
 
-    test('sin sesiÃ³n ni descanso, no hay fin', () {
+    test('sin sesión ni descanso, no hay fin', () {
       expect(finDeLaTanda(tanda: null, sesion: null), isNull);
     });
   });
 
-  group('quÃ© hace el mosaico al tocarlo', () {
+  group('qué hace el mosaico al tocarlo', () {
     DecisionMosaico decidir({
       bool hayUsuario = true,
       bool enMarcha = false,
@@ -76,7 +76,7 @@ void main() {
       expect(decidir(hayUsuario: false).accion, AccionMosaico.nada);
     });
 
-    test('con una sesiÃ³n o una tanda en marcha, enseÃ±a la que hay', () {
+    test('con una sesión o una tanda en marcha, enseña la que hay', () {
       expect(decidir(enMarcha: true).accion, AccionMosaico.verEnCurso);
     });
 
@@ -156,7 +156,7 @@ void main() {
       expect(mandados.last.$1, isFalse);
     });
 
-    testWidgets('arrancar sin sesiÃ³n manda activa false', (tester) async {
+    testWidgets('arrancar sin sesión manda activa false', (tester) async {
       final m = Montaje(tester);
       final mandados = <(bool, int?)>[];
       final publicador = PublicadorMosaico(
