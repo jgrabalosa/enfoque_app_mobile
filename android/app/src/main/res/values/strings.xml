@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El subtítulo del mosaico de ajustes rápidos (T-092). El idioma por defecto
+     es el español; en/pt van en sus carpetas values-*.
+     https://developer.android.com/guide/topics/resources/string-resource -->
+<resources>
+    <string name="mosaico_termina">Termina a las %1$s</string>
+</resources>

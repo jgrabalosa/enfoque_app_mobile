@@ -77,3 +77,40 @@ Habits).
 - El icono pequeño es `res/drawable/ic_stat_enfoque.xml`: un aro con una
   aguja, blanco sobre transparente, genérico y provisional. Protegido de R8
   en `res/raw/keep.xml`. Se sustituye por el definitivo cuando haya icono.
+
+
+## El mosaico de ajustes rápidos (T-092)
+
+`MosaicoFocus.kt` es un `TileService` declarado en el manifiesto con el permiso
+`BIND_QUICK_SETTINGS_TILE` (lo pone el sistema, no otra app) y el filtro
+`QS_TILE` (https://developer.android.com/develop/ui/views/quicksettings-tile).
+No tiene `setShowWhenLocked`: con el móvil bloqueado pide desbloquear
+(`unlockAndRun`) y solo entonces abre.
+
+- **Al tocarlo** abre `MainActivity` con un intent **explícito** y la acción
+  `com.norday.enfoque.EMPEZAR_DESDE_MOSAICO`, que no tiene `intent-filter`
+  público: otra app no puede empezar una sesión con ella. En API 34 o más,
+  `startActivityAndCollapse(PendingIntent)` con `FLAG_IMMUTABLE`; antes,
+  `startActivityAndCollapse(Intent)` con `FLAG_ACTIVITY_NEW_TASK`.
+- **Al mostrarse** (`onStartListening`) lee sus SharedPreferences
+  (`com.norday.enfoque.mosaico`): `activa` y `finMs`. Activo con «Termina a las
+  {hora}» (API 29 o más; por debajo, sin subtítulo), inactivo sin subtítulo.
+- **`mosaicoInicial`** (Android → Dart, una vez): `true` si el arranque vino de
+  la acción y no de Recientes (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`).
+- **`mosaico`** (Android → Dart, evento): el toque con la app abierta
+  (`onNewIntent`).
+- **`mosaicoEstado`** (Dart → Android, `{activa, finMs}`): guarda el estado y
+  pide `requestListeningState`. No lanza nunca.
+- Dart atiende el toque en `HomeShell` (tiene el usuario): `decidirMosaico`
+  en `inicio_logica.dart`. Sin usuario, nada; con sesión o tanda en marcha, la
+  que hay; sin el permiso de avisos pedido, Inicio sin empezar; si no, empieza
+  la última elección (técnica, minutos y rondas guardados) sin hábito.
+- `finMs` es el fin de la **tanda entera** (`finDeLaTanda`, en `mosaico.dart`):
+  el fin de la ronda en curso (inicio de la sesión más su duración) más, por
+  cada ronda que falta, su descanso y sus minutos; en el descanso, el fin del
+  descanso más lo que falta.
+
+Por qué un intent explícito y sin abrir sobre el bloqueo: un enlace público
+o `setShowWhenLocked` darían a cualquier app o a quien tenga el móvil en la
+mano la posibilidad de empezar una sesión sin pasar por el desbloqueo. Ver
+`docs/decisiones/2026-11-30-mosaico.md`.
