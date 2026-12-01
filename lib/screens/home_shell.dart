@@ -39,11 +39,13 @@ Widget destinoConIdentidad(
   BuildContext context,
   bool mostrarOnboarding,
   bool? poseeIdentidad,
-  int usuarioId,
-) {
+  int usuarioId, {
+  VoidCallback? alTenerCuenta,
+}) {
   if (poseeIdentidad == false) {
     return EleccionIdentidadScreen(
       usuarioId: usuarioId,
+      alTenerCuenta: alTenerCuenta,
       alElegir: () => Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const HomeShell()),
@@ -51,6 +53,19 @@ Widget destinoConIdentidad(
     );
   }
   return const HomeShell();
+}
+
+/// «Ya tengo cuenta» en la elección de identidad del arranque como invitado:
+/// olvida al invitado recién creado y lleva al login, quitando todo lo demás.
+Future<void> yaTengoCuenta(BuildContext context) async {
+  final navegador = Navigator.of(context);
+  await ApiServiceCore.logout();
+  navegador.pushAndRemoveUntil(
+    MaterialPageRoute(
+      builder: (_) => const LoginScreen(destinoTrasLogin: destinoTrasLogin),
+    ),
+    (_) => false,
+  );
 }
 
 /// Inicio y Estadísticas, más un menú con las pantallas del core (Nori,
@@ -181,10 +196,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Si la sesión es la de un invitado: cambia el menú.
+  bool _esInvitado = false;
+
+  Future<void> _guardarCuenta() async {
+    final r = await GuardaANori.mostrar(
+      context,
+      origen: 'menu',
+      destinoTrasLogin: destinoTrasLogin,
+    );
+    if (r == ResultadoGuardaANori.guardada) await _mirarInvitado();
+  }
+
+  Future<void> _mirarInvitado() async {
+    final invitado = await ApiServiceCore.esInvitado();
+    if (mounted) setState(() => _esInvitado = invitado);
+  }
+
   Future<void> _cargarUsuario() async {
     final id = await _servicios!.usuarioActual();
+    final invitado = await ApiServiceCore.esInvitado();
     if (!mounted) return;
     setState(() {
+      _esInvitado = invitado;
       _usuarioId = id ?? 0;
       _loading = false;
     });
@@ -355,6 +389,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_esInvitado)
+                      entrada(
+                        LucideIcons.cloudUpload,
+                        l.menuGuardaANori,
+                        _guardarCuenta,
+                      ),
                     entrada(
                       LucideIcons.pawPrint,
                       l.menuNori,
@@ -412,7 +452,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       l.menuEscribirANorday,
                       () => escribirANordayDesdeApp(context),
                     ),
-                    entrada(LucideIcons.logOut, l.shellCerrarSesion, _logout),
+                    // Para un invitado salir es perder la cuenta: eso es
+                    // «Borrar mis datos», en el Perfil.
+                    if (!_esInvitado)
+                      entrada(LucideIcons.logOut, l.shellCerrarSesion, _logout),
                   ],
                 ),
               ),
@@ -467,9 +510,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             // El menú es el tercer destino pero nunca queda seleccionado:
             // no es una página.
             selectedIndex: _tabIndex,
-            onDestinationSelected: (i) {
+            onDestinationSelected: (i) async {
               if (i == indiceMenu) {
-                _abrirMenu();
+                // Puede haber guardado su cuenta desde el Perfil.
+                await _mirarInvitado();
+                if (mounted) _abrirMenu();
                 return;
               }
               _irAPestana(i);

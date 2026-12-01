@@ -844,6 +844,10 @@
   "@menuEscribirANorday": {
     "description": "Entrada del menú que abre la app de correo para escribir a Norday"
   },
+  "menuGuardaANori": "Guarda a Nori",
+  "@menuGuardaANori": {
+    "description": "Entrada del menú, solo para un invitado, que abre la hoja para guardar su cuenta"
+  },
   "comoFuncionaTitulo": "Cómo funciona",
   "@comoFuncionaTitulo": {
     "description": "Título de la pantalla que explica la app"

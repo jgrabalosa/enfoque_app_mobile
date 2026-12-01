@@ -157,6 +157,7 @@
   "canalEnCursoDescripcion": "Shows the time left while the session lasts.",
   "menuComoFunciona": "How it works",
   "menuEscribirANorday": "Write to Norday",
+  "menuGuardaANori": "Keep Nori safe",
   "comoFuncionaTitulo": "How it works",
   "comoFuncionaSesionTitulo": "The session",
   "comoFuncionaSesionCuerpo": "You pick Pomodoro (25 min with a 5 min break), Deep (50 and 10) or Free, and 1 to 4 rounds. If you leave the app, you have 10 seconds to come back or the session is lost. With the screen off, the session keeps going.",

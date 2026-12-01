@@ -7,11 +7,13 @@ import 'package:norday_flutter_core/norday_flutter_core.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/formatos.dart';
 import '../models/enfoque.dart';
+import '../services/arranque_invitado.dart';
 import '../services/controlador_enfoque.dart';
 import '../services/mascota_enfoque.dart';
 import '../services/postal_sesion.dart';
 import '../services/servicios_enfoque.dart';
 import '../services/tanda.dart';
+import 'home_shell.dart' show destinoTrasLogin;
 
 /// Los logros que esta app sabe nombrar (los genéricos del core y los propios
 /// de Focus, que registra `registrarLogrosEnfoque`) y cuántos no. Norday Focus
@@ -149,11 +151,26 @@ class _ResultadoScreenState extends State<ResultadoScreen> {
   }
 
   /// «Listo»: vuelve a Inicio.
-  void _salir() {
+  ///
+  /// Un invitado que ve su primera tanda terminada recibe, ya en Inicio, el
+  /// aviso «Guarda a Nori» (una sola vez).
+  Future<void> _salir() async {
     if (_saliendo) return;
     _saliendo = true;
+    final navegador = Navigator.of(context);
+    final cuenta = _ultimo?.sesion.estado.cuenta ?? false;
     widget.controlador.soltarResultado();
-    Navigator.of(context).maybePop();
+    final alVolver = navegador.maybePop();
+    // El contexto del Overlay del navegador sigue montado tras irse esta
+    // pantalla; el de la pantalla, no.
+    final contexto = navegador.overlay?.context;
+    if (cuenta && contexto != null) {
+      await ArranqueInvitado.alTerminarTanda(
+        contexto,
+        alVolver,
+        destinoTrasLogin: destinoTrasLogin,
+      );
+    }
   }
 
   /// «Otra igual»: suelta el resultado y empieza otra tanda con la misma
