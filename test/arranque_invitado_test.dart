@@ -1,21 +1,49 @@
+import 'dart:convert';
+
 import 'package:enfoque_app_mobile/l10n/app_localizations.dart';
 import 'package:enfoque_app_mobile/main.dart';
 import 'package:enfoque_app_mobile/screens/inicio_logica.dart';
 import 'package:enfoque_app_mobile/services/arranque_invitado.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:norday_flutter_core/norday_flutter_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'montaje.dart';
 
+/// El canal del almacén seguro (flutter_secure_storage), que el splash usa para
+/// leer el token.
+const canalAlmacenSeguro = MethodChannel(
+  'plugins.it_nomads.com/flutter_secure_storage',
+);
+
 /// El arranque sin cuenta: el splash entra como invitado la primera vez, o
 /// al volver a un invitado guardado, y manda al login en cualquier otro caso.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
+  // La elección de identidad pide el catálogo a la red: sin esto, la pantalla
+  // cae en su vista de error y no sale «Ya tengo cuenta».
+  final catalogoFalso = MockClient((p) async {
+    if (p.url.path.endsWith('/gamificacion/productos/catalogo')) {
+      final catalogo = [
+        for (final c in [
+          'TEMA_PROFUNDIDAD',
+          'TEMA_NEOTOKYO_PLUS',
+          'TEMA_DULCE',
+        ])
+          {'codigo': c, 'productoId': c.length, 'activo': true},
+      ];
+      return http.Response(jsonEncode(catalogo), 200);
+    }
+    return http.Response('{}', 200);
+  });
+  http.runWithClient(() => ApiServiceCore.cliente, () => catalogoFalso);
   late AppLocalizations l;
   late NordayCoreLocalizations c;
   var entradas = 0;
@@ -30,6 +58,11 @@ void main() {
   setUp(() {
     entradas = 0;
     guardado = false;
+    // Sin almacén seguro de prueba, la lectura del token no vuelve y el splash
+    // se queda esperando: el almacén responde siempre «sin valor», como en un
+    // móvil sin sesión. Es el canal del plugin, sin importar el paquete.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalAlmacenSeguro, (_) async => null);
     // El splash mira antes la versión mínima: sin red, que deje pasar.
     VersionMinimaService.leerVersionInstalada = () async => 10;
     VersionMinimaService.pedirVersionMinima = (_) async => 1;
@@ -50,7 +83,11 @@ void main() {
       );
     };
   });
-  tearDown(ArranqueInvitado.restaurar);
+  tearDown(() {
+    ArranqueInvitado.restaurar();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(canalAlmacenSeguro, null);
+  });
 
   Future<void> arrancar(WidgetTester tester, Map<String, Object> prefs) async {
     SharedPreferences.setMockInitialValues(prefs);
