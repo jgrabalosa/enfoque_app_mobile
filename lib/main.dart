@@ -17,6 +17,7 @@ import 'l10n/textos_enfoque.dart';
 import 'models/enlace_entrada.dart';
 import 'screens/home_shell.dart';
 import 'services/api_service_enfoque.dart';
+import 'services/arranque_invitado.dart';
 import 'services/avisos_sesion_locales.dart';
 import 'services/canal_sistema.dart';
 import 'services/cola_envios.dart';
@@ -280,7 +281,12 @@ class _Sesion {
     this.poseeIdentidad, {
     this.caducada = false,
     this.actualizar = false,
+    this.invitado = false,
   });
+
+  /// Se acaba de entrar como invitado: no hay login, se va a Inicio (o a la
+  /// elección de identidad, con «Ya tengo cuenta»).
+  final bool invitado;
 }
 
 class SplashScreen extends StatelessWidget {
@@ -298,8 +304,19 @@ class SplashScreen extends StatelessWidget {
       return const _Sesion(null, null, null, caducada: true);
     }
     final token = await ApiServiceCore.getToken();
-    if (token == null) return const _Sesion(null, null, null);
     final prefs = await SharedPreferences.getInstance();
+    if (token == null) {
+      // Sin cuenta se entra igual: la primera vez, o al volver a la de
+      // invitado guardada, como invitado. Quien ya usó Focus y cerró sesión
+      // sigue yendo al login. Si no se puede entrar, el login de siempre.
+      if (await ArranqueInvitado.tocaEntrar(prefs)) {
+        final r = await ArranqueInvitado.intentar(prefs);
+        if (r != null) {
+          return _Sesion(null, r.usuario.usuarioId, r.posee, invitado: true);
+        }
+      }
+      return const _Sesion(null, null, null);
+    }
     // Con sesión guardada, el aspecto lo manda el backend: puede haber
     // equipado otro tema desde otro dispositivo (o desde Norday Habits: la
     // cuenta y las identidades son las mismas).
@@ -331,7 +348,15 @@ class SplashScreen extends StatelessWidget {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (ctx) => sesion.token != null
+            builder: (ctx) => sesion.invitado
+                ? destinoConIdentidad(
+                    ctx,
+                    false,
+                    sesion.poseeIdentidad,
+                    sesion.usuarioId ?? 0,
+                    alTenerCuenta: () => yaTengoCuenta(ctx),
+                  )
+                : sesion.token != null
                 ? destinoConIdentidad(
                     ctx,
                     false,
